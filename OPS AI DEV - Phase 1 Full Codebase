@@ -1,0 +1,228 @@
+// OPS AI DEV - Phase 1 Full Codebase
+// Minimal but working full-stack AI App Builder
+
+// =========================
+// 1. NEXT.JS APP SETUP
+// =========================
+
+// package.json
+{
+  "name": "ops-ai-dev",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "14.0.0",
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "axios": "^1.6.0",
+    "archiver": "^5.3.1",
+    "fs-extra": "^11.2.0"
+  }
+}
+
+// =========================
+// 2. FRONTEND UI
+// =========================
+
+// app/page.tsx
+'use client'
+import { useState } from 'react'
+import axios from 'axios'
+
+export default function Home() {
+  const [prompt, setPrompt] = useState('')
+  const [result, setResult] = useState<any>(null)
+
+  const generateApp = async () => {
+    const res = await axios.post('/api/generate', { prompt })
+    setResult(res.data)
+  }
+
+  return (
+    <div className="p-10">
+      <h1 className="text-3xl font-bold mb-4">OPS AI DEV</h1>
+
+      <textarea
+        className="w-full border p-2"
+        placeholder="Describe your app..."
+        value={prompt}
+        onChange={(e) => setPrompt(e.target.value)}
+      />
+
+      <button onClick={generateApp} className="mt-4 bg-black text-white px-4 py-2">
+        Generate App
+      </button>
+
+      {result && (
+        <div className="mt-6">
+          <h2 className="text-xl">Generated Code</h2>
+          <pre className="bg-gray-100 p-4 overflow-auto">
+            {JSON.stringify(result, null, 2)}
+          </pre>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// =========================
+// 3. API ROUTE
+// =========================
+
+// app/api/generate/route.ts
+import { NextResponse } from 'next/server'
+import { generateFullApp } from '@/lib/ai/orchestrator'
+
+export async function POST(req: Request) {
+  const { prompt } = await req.json()
+
+  const result = await generateFullApp(prompt)
+
+  return NextResponse.json(result)
+}
+
+// =========================
+// 4. AI ORCHESTRATOR
+// =========================
+
+// lib/ai/orchestrator.ts
+import { generateUI } from '../generators/ui'
+import { generateBackend } from '../generators/backend'
+import { generateDatabase } from '../generators/database'
+import { generateWorkflow } from '../generators/workflow'
+
+export async function generateFullApp(prompt: string) {
+  const ui = await generateUI(prompt)
+  const backend = await generateBackend(prompt)
+  const database = await generateDatabase(prompt)
+  const workflow = await generateWorkflow(prompt)
+
+  return {
+    frontend: ui,
+    backend,
+    database,
+    workflow
+  }
+}
+
+// =========================
+// 5. GENERATORS
+// =========================
+
+// lib/generators/ui.ts
+import { callAI } from '../utils/ai'
+
+export const generateUI = async (prompt: string) => {
+  return callAI(`Generate a Next.js UI with Tailwind for: ${prompt}`)
+}
+
+// lib/generators/backend.ts
+import { callAI } from '../utils/ai'
+
+export const generateBackend = async (prompt: string) => {
+  return callAI(`Generate API routes for: ${prompt}`)
+}
+
+// lib/generators/database.ts
+import { callAI } from '../utils/ai'
+
+export const generateDatabase = async (prompt: string) => {
+  return callAI(`Generate SQL schema for: ${prompt}`)
+}
+
+// lib/generators/workflow.ts
+import { callAI } from '../utils/ai'
+
+export const generateWorkflow = async (prompt: string) => {
+  return callAI(`Generate automation workflow JSON for: ${prompt}`)
+}
+
+// =========================
+// 6. AI CALL FUNCTION
+// =========================
+
+// lib/utils/ai.ts
+import axios from 'axios'
+
+export const callAI = async (prompt: string) => {
+  const res = await axios.post('https://openrouter.ai/api/v1/chat/completions', {
+    model: 'mistralai/mistral-7b-instruct',
+    messages: [{ role: 'user', content: prompt }]
+  }, {
+    headers: {
+      Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`
+    }
+  })
+
+  return res.data.choices[0].message.content
+}
+
+// =========================
+// 7. PROJECT EXPORTER
+// =========================
+
+// lib/utils/projectBuilder.ts
+import fs from 'fs-extra'
+import path from 'path'
+
+export const buildProject = async (data: any) => {
+  const dir = path.join(process.cwd(), 'exports/app')
+
+  await fs.ensureDir(dir)
+
+  await fs.writeFile(path.join(dir, 'frontend.txt'), data.frontend)
+  await fs.writeFile(path.join(dir, 'backend.txt'), data.backend)
+  await fs.writeFile(path.join(dir, 'database.sql'), data.database)
+  await fs.writeFile(path.join(dir, 'workflow.json'), data.workflow)
+
+  return dir
+}
+
+// =========================
+// 8. WORKFLOW ENGINE
+// =========================
+
+// lib/workflows/engine.ts
+export const runWorkflow = async (workflow: any, event: string) => {
+  if (workflow.trigger === event) {
+    for (const action of workflow.actions) {
+      console.log('Running action:', action)
+    }
+  }
+}
+
+// =========================
+// 9. CONNECTOR EXAMPLE
+// =========================
+
+// lib/connectors/webhook.ts
+export const sendWebhook = async (url: string, data: any) => {
+  await fetch(url, {
+    method: 'POST',
+    body: JSON.stringify(data),
+    headers: { 'Content-Type': 'application/json' }
+  })
+}
+
+// =========================
+// 10. ENV VARIABLES
+// =========================
+
+// .env.local
+OPENROUTER_API_KEY=your_key_here
+
+// =========================
+// DONE
+// =========================
+
+// Run:
+// npm install
+// npm run dev
+
+// Then open:
+// http://localhost:3000
